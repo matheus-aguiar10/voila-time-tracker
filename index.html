@@ -67,8 +67,14 @@
       <div id="loginMsg" class="msg" role="status"></div>
     </section>
 
-    <!-- Main tracker -->
+    <!-- Main (signed in): Tracker | History & Pay -->
     <main id="main" hidden>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button id="tabBtnTracker" type="button" class="tab active" role="tab" aria-selected="true" aria-controls="trackerView">Tracker</button>
+        <button id="tabBtnHistory" type="button" class="tab" role="tab" aria-selected="false" aria-controls="historyView">History &amp; Pay</button>
+      </nav>
+
+      <div id="trackerView" role="tabpanel">
       <div id="status" class="status">Not clocked in</div>
       <div id="timer" class="timer">00:00:00</div>
 
@@ -101,6 +107,41 @@
           <tbody id="entriesBody"></tbody>
         </table>
         <div id="entriesMsg" class="msg"></div>
+      </div>
+      </div>
+
+      <div id="historyView" role="tabpanel" hidden>
+        <div class="recent-head history-head">
+          <strong>Pay period</strong>
+          <button id="historyRefresh" type="button" class="link small-link">Refresh</button>
+        </div>
+        <label class="field period-field">
+          <select id="periodSelect" aria-label="Pay period"></select>
+        </label>
+        <div id="periodType" class="hint"></div>
+
+        <div class="pay-summary">
+          <div class="pay-range"><span>Pay period</span><strong id="sumRange">–</strong></div>
+          <div><span>Total hours</span><strong id="sumHours">–</strong></div>
+          <div><span>Hourly rate</span><strong id="sumRate">–</strong></div>
+          <div class="pay-total"><span>Total pay</span><strong id="sumPay">–</strong></div>
+        </div>
+        <div id="sumStatus" class="hint center"></div>
+
+        <div class="recent">
+          <div class="recent-head"><strong>Shifts</strong></div>
+          <table class="sessions shifts">
+            <thead><tr><th>Date</th><th>In – Out</th><th>Customer / task</th><th class="num">Hours</th><th class="num">Pay</th></tr></thead>
+            <tbody id="shiftsBody"></tbody>
+          </table>
+          <div id="shiftsMsg" class="msg"></div>
+        </div>
+
+        <div class="recent">
+          <div class="recent-head"><strong>All pay periods</strong></div>
+          <div id="periodList" class="period-list"></div>
+        </div>
+        <div id="historyMsg" class="msg" role="status"></div>
       </div>
     </main>
 

@@ -173,6 +173,8 @@ function loginStep(step) {
 
 function showLogin(message, kind) {
   me = { email: "", name: "", sessionToken: "" };
+  historyData = null; selectedPeriodId = "";
+  switchTab("tracker");
   showView("login");
   $("who").textContent = "";
   loginStep("loginEmailStep");
@@ -204,6 +206,7 @@ async function signedIn(res) {
   $("who").title = me.email;
   fillClients(null);
   showMsg("msg", "");
+  switchTab("tracker");
   await refresh();
 }
 
@@ -443,6 +446,161 @@ async function toggle() {
   }
 }
 
+// ---------------- Tabs: Tracker | History & Pay ----------------
+
+let activeTab = "tracker";
+let historyData = null;
+let selectedPeriodId = "";
+
+function switchTab(tab) {
+  activeTab = tab === "history" ? "history" : "tracker";
+  const hist = activeTab === "history";
+  $("trackerView").hidden = hist;
+  $("historyView").hidden = !hist;
+  [["tabBtnTracker", !hist], ["tabBtnHistory", hist]].forEach(([id, on]) => {
+    $(id).className = "tab" + (on ? " active" : "");
+    $(id).setAttribute("aria-selected", on ? "true" : "false");
+  });
+  if (hist) loadHistory();
+}
+
+// ---------------- History & Pay ----------------
+
+function fmtMoney(x, currency) {
+  const n = Number(x) || 0;
+  try { return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD" }).format(n); }
+  catch (e) { return "$" + n.toFixed(2); }
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function periodLabel(p) {
+  if (p.label) return p.label;
+  const a = String(p.startDate || "").split("-"), b = String(p.endDate || "").split("-");
+  if (a.length < 3 || b.length < 3) return String(p.startDate || "") + " – " + String(p.endDate || "");
+  const left = MONTHS[Number(a[1]) - 1] + " " + Number(a[2]) + (a[0] !== b[0] ? ", " + a[0] : "");
+  return left + " – " + MONTHS[Number(b[1]) - 1] + " " + Number(b[2]) + ", " + b[0];
+}
+function entryDate(ymd) {
+  const p = String(ymd || "").split("-");
+  return p.length === 3 ? MONTHS[Number(p[1]) - 1] + " " + Number(p[2]) : String(ymd || "");
+}
+
+// Accepts the new History & Pay fields and falls back to the older history fields
+// (start/end/hours/amount/rate/sessions) if the backend has not been updated yet.
+function normalizeHistory(res) {
+  const rate = res.hourlyRate != null ? Number(res.hourlyRate) : null;
+  const periods = (res.periods || []).map((p) => {
+    const startDate = p.startDate || p.start || "";
+    const endDate = p.endDate || p.end || "";
+    const totalHours = Number(p.totalHours != null ? p.totalHours : p.hours) || 0;
+    const pRate = p.hourlyRate != null ? Number(p.hourlyRate) : (p.rate != null ? Number(p.rate) : rate);
+    const totalPay = Number(p.totalPay != null ? p.totalPay : p.amount) || 0;
+    const src = p.entries || (p.sessions || []).map((x) => ({
+      date: x.date, clockIn: x.start, clockOut: x.end, durationHours: x.hours,
+      customer: x.client, task: x.task, running: x.running, manual: x.manual, paid: x.paid, check: x.check,
+      pay: (!x.running && !x.check) ? Math.round((Number(x.hours) || 0) * (pRate || 0) * 100) / 100 : 0
+    }));
+    const entries = src.map((e) => ({
+      date: e.date, clockIn: e.clockIn || "", clockOut: e.clockOut || "",
+      durationHours: Number(e.durationHours) || 0, customer: e.customer || "", task: e.task || "",
+      pay: Number(e.pay) || 0, running: !!e.running, manual: !!e.manual, paid: !!e.paid, check: !!e.check
+    })).sort((a, b) => (b.date + b.clockIn).localeCompare(a.date + a.clockIn));
+    return {
+      id: p.id || startDate, startDate, endDate, label: periodLabel({ label: p.label, startDate, endDate }),
+      totalHours, hourlyRate: pRate, totalPay, entryCount: p.entryCount != null ? p.entryCount : entries.length,
+      paid: !!p.paid, paidDate: p.paidDate || "", current: !!p.current || (!!res.currentPeriodId && p.id === res.currentPeriodId),
+      entries
+    };
+  }).sort((a, b) => b.startDate.localeCompare(a.startDate));
+  let currentId = res.currentPeriodId || (res.currentPeriod && res.currentPeriod.id) || "";
+  if (!currentId) { const c = periods.find((p) => p.current); currentId = c ? c.id : (periods[0] ? periods[0].id : ""); }
+  return { periods, currentId, hourlyRate: rate, currency: res.currency || "USD", periodType: res.periodType || "Semi-monthly (1st–15th and 16th–end of month)" };
+}
+
+async function loadHistory() {
+  if (!historyData) showMsg("historyMsg", "Loading…");
+  $("historyRefresh").disabled = true;
+  try {
+    const res = await api({ action: "history" });
+    if (handleSessionError(res)) return;
+    if (!res.ok) { showMsg("historyMsg", errorText(res, "Couldn't load your history."), "error"); return; }
+    historyData = normalizeHistory(res);
+    if (!historyData.periods.some((p) => p.id === selectedPeriodId)) selectedPeriodId = historyData.currentId;
+    renderHistory();
+    showMsg("historyMsg", "");
+  } catch (e) {
+    showMsg("historyMsg", connErrorText(e), "error");
+  } finally {
+    $("historyRefresh").disabled = false;
+  }
+}
+
+function renderHistory() {
+  const h = historyData;
+  if (!h) return;
+  const sel = $("periodSelect");
+  sel.innerHTML = "";
+  h.periods.forEach((p) => {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = p.label + (p.id === h.currentId ? " (current)" : "");
+    sel.appendChild(o);
+  });
+  const p = h.periods.find((x) => x.id === selectedPeriodId) || h.periods[0];
+  if (!p) { showMsg("historyMsg", "No pay periods yet."); return; }
+  sel.value = p.id;
+  $("periodType").textContent = "Pay periods: " + h.periodType;
+
+  $("sumRange").textContent = p.label + (p.id === h.currentId ? " (current)" : "");
+  $("sumHours").textContent = fmtHours(p.totalHours);
+  $("sumRate").textContent = p.hourlyRate != null ? fmtMoney(p.hourlyRate, h.currency) + "/h" : "–";
+  $("sumPay").textContent = fmtMoney(p.totalPay, h.currency);
+  $("sumStatus").textContent = p.paid ? "Paid" + (p.paidDate ? " on " + entryDate(p.paidDate) + ", " + p.paidDate.slice(0, 4) : "") : (p.id === h.currentId ? "In progress" : "Pending payment");
+
+  const body = $("shiftsBody");
+  body.innerHTML = "";
+  if (!p.entries.length) showMsg("shiftsMsg", "No shifts in this pay period.");
+  else showMsg("shiftsMsg", "");
+  p.entries.forEach((e) => {
+    const tr = document.createElement("tr");
+    if (e.running) tr.className = "running";
+    const note = (e.running ? " (running)" : "") + (e.manual ? " (manual)" : "") + (e.check ? " (check)" : "");
+    const cells = [
+      [entryDate(e.date), ""],
+      [fmtTime(e.clockIn) + " – " + (e.running ? "now" : fmtTime(e.clockOut)), ""],
+      [(e.customer || "") + (e.task ? " / " + e.task : "") + note, "wrap"],
+      [e.durationHours.toFixed(2), "num"],
+      [e.running ? "–" : fmtMoney(e.pay, h.currency), "num"]
+    ];
+    cells.forEach(([text, cls]) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (cls) td.className = cls;
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+
+  const list = $("periodList");
+  list.innerHTML = "";
+  h.periods.forEach((x) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "period-item" + (x.id === p.id ? " selected" : "");
+    const left = document.createElement("span");
+    left.className = "period-item-label";
+    left.textContent = x.label + (x.id === h.currentId ? " (current)" : "");
+    const right = document.createElement("span");
+    right.className = "period-item-nums";
+    right.textContent = fmtHours(x.totalHours) + " · " + fmtMoney(x.totalPay, h.currency);
+    const badge = document.createElement("span");
+    badge.className = "badge " + (x.paid ? "paid" : "pending");
+    badge.textContent = x.paid ? "Paid" : (x.id === h.currentId ? "Current" : "Pending");
+    b.appendChild(left); b.appendChild(right); b.appendChild(badge);
+    b.addEventListener("click", () => { selectedPeriodId = x.id; renderHistory(); });
+    list.appendChild(b);
+  });
+}
 // ---------------- Boot ----------------
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -451,6 +609,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("client").addEventListener("change", () => lsSet(KEYS.lastClient, $("client").value));
   $("task").addEventListener("change", () => lsSet(KEYS.lastTask, $("task").value.trim()));
   $("logout").addEventListener("click", logout);
+  $("tabBtnTracker").addEventListener("click", () => switchTab("tracker"));
+  $("tabBtnHistory").addEventListener("click", () => switchTab("history"));
+  $("historyRefresh").addEventListener("click", () => loadHistory());
+  $("periodSelect").addEventListener("change", () => { selectedPeriodId = $("periodSelect").value; renderHistory(); });
   $("loginEmailStep").addEventListener("submit", submitEmail);
   $("loginPasswordStep").addEventListener("submit", submitPassword);
   $("loginCreateStep").addEventListener("submit", submitCreate);
@@ -459,7 +621,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Re-sync when the tab comes back to the foreground (phones suspend timers).
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && me.sessionToken && !$("main").hidden) refresh({ silent: true });
+    if (document.visibilityState === "visible" && me.sessionToken && !$("main").hidden) {
+      refresh({ silent: true });
+      if (activeTab === "history") loadHistory();
+    }
   });
 
   const sess = getSession();

@@ -92,3 +92,50 @@ table.sessions tr.running td { color: #1a8f3c; }
   body { padding: 0; background: #fff; }
   .card { max-width: none; border-radius: 0; box-shadow: none; padding: 20px 18px 16px; min-height: 100vh; }
 }
+
+/* Tabs: Tracker | History & Pay */
+.tabs { display: flex; gap: 4px; background: #faf6f0; border-radius: 10px; padding: 4px; margin: 6px 0 10px; }
+.tab { flex: 1; border: 0; background: transparent; color: #777; font-size: 14px; font-weight: 600; padding: 9px 6px; border-radius: 8px; cursor: pointer; }
+.tab.active { background: #fff; color: #B80071; box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+.tab:focus-visible { outline: 2px solid rgba(184, 0, 113, .35); }
+
+/* History & Pay */
+.card:has(#historyView:not([hidden])) { max-width: 520px; }
+.history-head { margin-top: 4px; }
+.history-head strong { color: #B80071; font-size: 14px; }
+.period-field { margin: 6px 0 2px; }
+#periodType { margin: 0 0 8px; }
+
+.pay-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.pay-summary div { background: #faf6f0; border-radius: 10px; padding: 10px 8px; text-align: center; min-width: 0; }
+.pay-summary .pay-range { grid-column: 1 / -1; }
+.pay-summary span { display: block; font-size: 11px; color: #888; }
+.pay-summary strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.pay-summary .pay-total { background: #fdeaf4; }
+.pay-summary .pay-total strong { color: #B80071; font-size: 19px; }
+#sumStatus { margin-top: 6px; }
+
+table.shifts td { white-space: nowrap; }
+table.shifts td.wrap { white-space: normal; }
+
+.period-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.period-item {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px;
+  width: 100%; text-align: left; border: 1px solid #eee; background: #fff; border-radius: 10px;
+  padding: 9px 10px; font: inherit; font-size: 13px; color: #222; cursor: pointer;
+}
+.period-item:hover { border-color: #e3bcd3; }
+.period-item.selected { border-color: #B80071; background: #fdf6fa; }
+.period-item-label { font-weight: 600; }
+.period-item-nums { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.badge { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.badge.paid { background: #e5f5ea; color: #1a8f3c; }
+.badge.pending { background: #f1ece6; color: #777; }
+
+@media (max-width: 520px) {
+  .card:has(#historyView:not([hidden])) { max-width: none; }
+  .period-item { grid-template-columns: 1fr auto; }
+  .period-item .badge { grid-column: 2; justify-self: end; }
+  .period-item-nums { grid-column: 1; grid-row: 2; font-size: 12px; color: #555; }
+  table.shifts { font-size: 11.5px; }
+}
