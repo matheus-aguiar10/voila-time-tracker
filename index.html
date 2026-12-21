@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#B80071">
+  <meta name="description" content="Voila Marketing time tracker. Sign in with your email and password to clock in and out.">
+  <title>Voila Time Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
+  <link rel="apple-touch-icon" href="icons/icon128.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Voila Time">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="card">
+    <header>
+      <img src="logo.png" alt="Voilà Creative Agency" class="logo">
+      <div class="who-row">
+        <div id="who" class="who"></div>
+        <button id="logout" class="link small-link" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <!-- Sign in -->
+    <section id="login">
+      <h1 class="login-title">Sign in</h1>
+
+      <form id="loginEmailStep" novalidate>
+        <p class="hint center">Use the email registered by Voila.</p>
+        <label class="field"><span>Email</span>
+          <input id="loginEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@example.com">
+        </label>
+        <button id="loginContinue" type="submit" class="toggle start small">Continue</button>
+      </form>
+
+      <form id="loginPasswordStep" novalidate hidden>
+        <p class="hint center" id="loginAsPassword"></p>
+        <label class="field"><span>Password</span>
+          <input id="loginPassword" type="password" autocomplete="current-password">
+        </label>
+        <button id="loginSubmit" type="submit" class="toggle start small">Sign in</button>
+        <div class="center"><button id="changeEmail1" type="button" class="link">Switch email</button></div>
+        <p class="hint center">Forgot your password? Ask your manager to reset it.</p>
+      </form>
+
+      <form id="loginCreateStep" novalidate hidden>
+        <p class="hint center" id="loginAsCreate"></p>
+        <p class="hint center">First time here: create your password (at least 6 characters).</p>
+        <label class="field"><span>Create password</span>
+          <input id="newPassword" type="password" autocomplete="new-password">
+        </label>
+        <label class="field"><span>Confirm password</span>
+          <input id="newPassword2" type="password" autocomplete="new-password">
+        </label>
+        <button id="createSubmit" type="submit" class="toggle start small">Create password &amp; sign in</button>
+        <div class="center"><button id="changeEmail2" type="button" class="link">Switch email</button></div>
+      </form>
+
+      <div id="loginNotAllowed" hidden>
+        <p class="not-allowed">This email is not authorized.</p>
+        <p class="hint center">Ask your manager to add your email to the <b>Employees</b> tab in the spreadsheet and set it to <b>Active</b>.</p>
+        <button id="changeEmail3" type="button" class="toggle start small">Switch email</button>
+      </div>
+
+      <div id="loginMsg" class="msg" role="status"></div>
+    </section>
+
+    <!-- Main tracker -->
+    <main id="main" hidden>
+      <div id="status" class="status">Not clocked in</div>
+      <div id="timer" class="timer">00:00:00</div>
+
+      <label class="field" id="clientField">
+        <span>Customer</span>
+        <select id="client"></select>
+      </label>
+      <label class="field" id="taskField">
+        <span>Task / note (optional)</span>
+        <input id="task" type="text" maxlength="120" placeholder="e.g., reel/stories">
+      </label>
+      <div id="current" class="current" hidden></div>
+
+      <button id="toggle" type="button" class="toggle start">Clock In</button>
+      <div id="msg" class="msg" role="status"></div>
+
+      <div class="totals">
+        <div><span>Today's total</span><strong id="today">–</strong></div>
+        <div><span>This week</span><strong id="week">–</strong></div>
+      </div>
+
+      <div class="recent">
+        <div class="recent-head">
+          <strong>Recent entries</strong>
+          <button id="refresh" type="button" class="link small-link">Refresh</button>
+        </div>
+        <div id="weekRange" class="hint"></div>
+        <table class="sessions">
+          <thead><tr><th>Date</th><th>Customer / task</th><th>Start</th><th>End</th><th>Hours</th></tr></thead>
+          <tbody id="entriesBody"></tbody>
+        </table>
+        <div id="entriesMsg" class="msg"></div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <span id="installHint">Tip: bookmark this page or add it to your Home Screen for quick access.</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

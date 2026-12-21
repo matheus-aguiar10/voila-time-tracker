@@ -1,0 +1,94 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: #222;
+  background: #f6f2ee;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 32px 16px;
+  padding-top: max(32px, env(safe-area-inset-top));
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .08);
+  padding: 22px 22px 16px;
+}
+
+header { text-align: center; margin-bottom: 8px; }
+.logo { width: 140px; height: auto; }
+.who { font-size: 12px; color: #888; margin-top: 2px; overflow-wrap: anywhere; }
+.who-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 2px; }
+.who-row .who { margin-top: 0; }
+
+.status { text-align: center; font-size: 13px; color: #888; margin-top: 8px; text-transform: uppercase; letter-spacing: .06em; }
+.status.on { color: #1a8f3c; font-weight: 600; }
+.timer { text-align: center; font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; margin: 2px 0 14px; color: #999; }
+.timer.on { color: #222; }
+
+.field { display: block; margin-bottom: 10px; }
+.field span { display: block; font-size: 12px; color: #666; margin-bottom: 3px; }
+.field select, .field input {
+  width: 100%; padding: 10px 12px; font-size: 16px;
+  border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #222;
+}
+.field select:focus, .field input:focus { outline: 2px solid rgba(184, 0, 113, .35); border-color: #B80071; }
+
+.current { text-align: center; font-size: 15px; color: #B80071; margin: 4px 0 12px; font-weight: 600; overflow-wrap: anywhere; }
+
+.toggle { width: 100%; padding: 16px; font-size: 20px; font-weight: 700; border: 0; border-radius: 12px; color: #fff; cursor: pointer; margin-top: 4px; }
+.toggle.start { background: #B80071; }
+.toggle.stop { background: #222; }
+.toggle.small { padding: 12px; font-size: 16px; margin-top: 6px; }
+.toggle:disabled { opacity: .6; cursor: default; }
+.toggle:hover:not(:disabled) { filter: brightness(1.06); }
+
+.msg { min-height: 18px; font-size: 12px; text-align: center; margin-top: 8px; color: #666; }
+.msg.error { color: #b00020; }
+.msg.warn { color: #a15c00; }
+.msg.ok { color: #1a8f3c; }
+
+.totals { display: flex; gap: 8px; margin-top: 12px; }
+.totals div { flex: 1; background: #faf6f0; border-radius: 10px; padding: 10px 8px; text-align: center; }
+.totals span { display: block; font-size: 11px; color: #888; }
+.totals strong { font-size: 17px; }
+
+.link { background: none; border: 0; color: #B80071; font-size: 13px; cursor: pointer; padding: 4px 0; font-weight: 600; }
+.link:hover { text-decoration: underline; }
+.link:disabled { opacity: .5; cursor: default; }
+.link.small-link { font-size: 12px; padding: 0; }
+
+.hint { font-size: 12px; color: #888; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.center { text-align: center; }
+
+.login-title { text-align: center; color: #B80071; font-size: 18px; font-weight: 700; margin: 8px 0 4px; }
+#login form { margin: 0; }
+.not-allowed { text-align: center; color: #b00020; font-weight: 600; margin: 10px 0 4px; }
+
+.recent { margin-top: 16px; }
+.recent-head { display: flex; justify-content: space-between; align-items: center; }
+.recent-head strong { color: #B80071; font-size: 14px; }
+.recent .hint { margin: 2px 0 4px; }
+
+table.sessions { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+table.sessions th { text-align: left; color: #B80071; border-bottom: 1px solid #B80071; padding: 5px 3px; font-weight: 600; }
+table.sessions td { border-bottom: 1px solid #eee; padding: 5px 3px; vertical-align: top; white-space: nowrap; }
+table.sessions td.wrap { white-space: normal; overflow-wrap: anywhere; }
+table.sessions td.num { text-align: right; }
+table.sessions th.num { text-align: right; }
+table.sessions tr.running td { color: #1a8f3c; }
+
+.foot { text-align: center; font-size: 11px; color: #aaa; margin-top: 14px; }
+
+@media (max-width: 520px) {
+  body { padding: 0; background: #fff; }
+  .card { max-width: none; border-radius: 0; box-shadow: none; padding: 20px 18px 16px; min-height: 100vh; }
+}
