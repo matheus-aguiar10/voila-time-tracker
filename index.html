@@ -20,7 +20,7 @@
       <img src="logo.png" alt="Voilà Creative Agency" class="logo">
       <div class="who-row">
         <div id="who" class="who"></div>
-        <button id="logout" class="link small-link" type="button" hidden>Sign out</button>
+        <button id="logout" class="pill-btn signout-btn" type="button" hidden>Sign out</button>
       </div>
     </header>
 
@@ -99,11 +99,11 @@
         <div class="recent">
           <div class="recent-head">
             <strong>Recent entries</strong>
-            <button id="refresh" type="button" class="link small-link">Refresh</button>
+            <button id="refresh" type="button" class="pill-btn">&#8635; Refresh</button>
           </div>
           <div id="weekRange" class="hint"></div>
           <table class="sessions">
-            <thead><tr><th>Date</th><th>Customer / task</th><th>Start</th><th>End</th><th class="num">Hours</th><th class="act"></th></tr></thead>
+            <thead><tr><th>Date</th><th>Customer / task</th><th>Start</th><th>End</th><th class="num">Hours</th><th class="act">Edit</th></tr></thead>
             <tbody id="entriesBody"></tbody>
           </table>
           <div id="entriesMsg" class="msg"></div>
@@ -113,7 +113,7 @@
       <div id="historyView" role="tabpanel" hidden>
         <div class="recent-head history-head">
           <strong>Pay period</strong>
-          <button id="historyRefresh" type="button" class="link small-link">Refresh</button>
+          <button id="historyRefresh" type="button" class="pill-btn">&#8635; Refresh</button>
         </div>
         <label class="field period-field">
           <select id="periodSelect" aria-label="Pay period"></select>
@@ -131,10 +131,10 @@
         <div class="recent">
           <div class="recent-head">
             <strong>Shifts</strong>
-            <button id="historyAddHoursBtn" type="button" class="link small-link">+ Add hours</button>
+            <button id="historyAddHoursBtn" type="button" class="pill-btn pill-solid">+ Add hours</button>
           </div>
           <table class="sessions shifts">
-            <thead><tr><th>Date</th><th>In – Out</th><th>Customer / task</th><th class="num">Hours</th><th class="num">Pay</th><th class="act"></th></tr></thead>
+            <thead><tr><th>Date</th><th>In – Out</th><th>Customer / task</th><th class="num">Hours</th><th class="num">Pay</th><th class="act">Edit</th></tr></thead>
             <tbody id="shiftsBody"></tbody>
           </table>
           <div id="shiftsMsg" class="msg"></div>

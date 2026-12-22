@@ -94,11 +94,7 @@ table.sessions td.num, table.sessions th.num { text-align: right; }
 table.sessions td.act, table.sessions th.act { text-align: right; width: 1%; padding-left: 6px; }
 table.sessions tr.running td { color: #1a8f3c; }
 
-.edit-btn {
-  border: 1px solid #e3bcd3; background: #fff; color: #B80071; border-radius: 6px;
-  font-size: 11px; font-weight: 600; padding: 2px 7px; cursor: pointer;
-}
-.edit-btn:hover { background: #fdf6fa; border-color: #B80071; }
+
 
 .foot { text-align: center; font-size: 11px; color: #aaa; margin-top: 14px; }
 
@@ -175,4 +171,74 @@ table.shifts td.wrap { white-space: normal; }
   .period-item .badge { grid-column: 2; justify-self: end; }
   .period-item-nums { grid-column: 1; grid-row: 2; font-size: 12px; color: #555; }
   table.shifts { font-size: 11.5px; }
+}
+
+/* Strong action buttons (Sign out, Refresh, + Add hours, Edit) */
+.pill-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 2px solid #B80071; background: #fff; color: #B80071; border-radius: 999px;
+  font: inherit; font-size: 14px; font-weight: 700; line-height: 1;
+  padding: 8px 14px; min-height: 38px; cursor: pointer; white-space: nowrap;
+}
+.pill-btn:hover:not(:disabled) { background: #fdeaf4; }
+.pill-btn:disabled { opacity: .55; cursor: default; }
+.pill-btn.pill-solid { background: #B80071; color: #fff; }
+.pill-btn.pill-solid:hover:not(:disabled) { background: #9c0060; }
+.pill-btn:focus-visible, .edit-btn:focus-visible { outline: 3px solid rgba(184, 0, 113, .35); outline-offset: 2px; }
+.signout-btn { padding: 7px 13px; }
+.who-row { flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.who-row .who { font-size: 13px; color: #666; }
+
+.recent-head { gap: 8px; min-height: 38px; }
+
+.edit-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: #B80071; color: #fff; border-radius: 8px;
+  font: inherit; font-size: 13px; font-weight: 700; line-height: 1;
+  padding: 8px 12px; min-height: 36px; min-width: 56px; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(184, 0, 113, .3);
+}
+.edit-btn:hover { background: #9c0060; }
+table.sessions td.act, table.sessions th.act { vertical-align: middle; }
+table.sessions th.act { text-align: center; }
+table.sessions td.act { text-align: center; }
+table.sessions td { vertical-align: middle; }
+
+/* Phones: each entry becomes a card so the Edit button is never pushed off the edge */
+@media (max-width: 520px) {
+  table.sessions, table.sessions tbody { display: block; width: 100%; }
+  table.sessions thead { display: none; }
+  table.sessions tbody tr {
+    display: grid; align-items: center; column-gap: 10px; row-gap: 3px;
+    border: 1px solid #eadfe6; border-radius: 12px; padding: 9px 10px; margin-top: 8px; background: #fff;
+  }
+  table.sessions tbody tr.running { border-color: #bfe3c9; background: #f6fcf7; }
+  table.sessions td { display: block; border-bottom: 0; padding: 0; white-space: normal; }
+  table.sessions td.act { width: auto; padding-left: 0; text-align: right; align-self: center; }
+  table.sessions td.act .edit-btn { min-height: 40px; min-width: 68px; font-size: 14px; }
+
+  /* Recent entries: date + hours / customer / start – end + Edit */
+  #entriesBody tr { grid-template-columns: auto auto 1fr auto; grid-template-areas: "date date date hours" "main main main main" "start end . act"; }
+  #entriesBody td.c-date { grid-area: date; font-weight: 700; color: #B80071; }
+  #entriesBody tr.running td.c-date { color: #1a8f3c; }
+  #entriesBody td.c-hours { grid-area: hours; font-weight: 700; }
+  #entriesBody td.c-hours::after { content: " h"; font-weight: 400; color: #888; }
+  #entriesBody td.c-main { grid-area: main; font-size: 13px; }
+  #entriesBody td.c-start { grid-area: start; justify-self: start; color: #555; }
+  #entriesBody td.c-end { grid-area: end; justify-self: start; color: #555; padding-left: 5px; }
+  #entriesBody td.c-start { padding-right: 0; }
+  #entriesBody td.c-start::before { content: ""; }
+  #entriesBody td.c-end::before { content: "– "; }
+  #entriesBody td.act { grid-area: act; }
+
+  /* History shifts: date + hours + pay / in – out / customer + Edit */
+  #shiftsBody tr { grid-template-columns: 1fr auto auto auto; grid-template-areas: "date date hours pay" "range range range range" "main main main act"; }
+  #shiftsBody td.c-date { grid-area: date; font-weight: 700; color: #B80071; }
+  #shiftsBody tr.running td.c-date { color: #1a8f3c; }
+  #shiftsBody td.c-range { grid-area: range; color: #555; }
+  #shiftsBody td.c-main { grid-area: main; font-size: 13px; }
+  #shiftsBody td.c-hours { grid-area: hours; font-weight: 700; padding-left: 8px; }
+  #shiftsBody td.c-hours::after { content: " h"; font-weight: 400; color: #888; }
+  #shiftsBody td.c-pay { grid-area: pay; padding-left: 8px; }
+  #shiftsBody td.act { grid-area: act; }
 }

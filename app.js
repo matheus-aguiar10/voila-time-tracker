@@ -405,6 +405,8 @@ function makeEditButton(entry) {
   btn.type = "button";
   btn.className = "edit-btn";
   btn.textContent = "Edit";
+  btn.setAttribute("aria-label", "Edit this entry");
+  btn.title = "Edit this entry";
   btn.addEventListener("click", () => openEditModal(entry));
   return btn;
 }
@@ -426,11 +428,12 @@ function renderEntries(res) {
       x.running ? "now" : fmtTime(x.end),
       Number(x.hours).toFixed(2)
     ];
+    const cls = ["c-date", "wrap c-main", "c-start", "c-end", "num c-hours"];
     cells.forEach((c, i) => {
       const td = document.createElement("td");
       td.textContent = c;
-      if (i === 1) td.className = "wrap";
-      if (i === 4) td.className = "num";
+      td.className = cls[i];
+      td.setAttribute("data-label", ["Date", "Customer / task", "Start", "End", "Hours"][i]);
       tr.appendChild(td);
     });
     const actTd = document.createElement("td");
@@ -722,10 +725,12 @@ function renderHistory() {
       [e.durationHours.toFixed(2), "num"],
       [e.running ? "–" : fmtMoney(e.pay, h.currency), "num"]
     ];
-    cells.forEach(([text, cls]) => {
+    const shiftCls = ["c-date", "c-range", "wrap c-main", "num c-hours", "num c-pay"];
+    cells.forEach(([text], i) => {
       const td = document.createElement("td");
       td.textContent = text;
-      if (cls) td.className = cls;
+      td.className = shiftCls[i];
+      td.setAttribute("data-label", ["Date", "In – Out", "Customer / task", "Hours", "Pay"][i]);
       tr.appendChild(td);
     });
     const actTd = document.createElement("td");
