@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#B80071">
-  <meta name="description" content="Voila Marketing time tracker. Sign in with your email and password to clock in and out.">
+  <meta name="description" content="Voila Marketing time tracker. Sign in with your email and password to clock in, log hours, and view pay periods.">
   <title>Voila Time Tracker</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
@@ -23,46 +24,44 @@
       </div>
     </header>
 
-    <!-- Sign in -->
+    <!-- Sign in (single-screen email + password, plus separate invite-code setup) -->
     <section id="login">
-      <h1 class="login-title">Sign in</h1>
+      <h1 id="loginTitle" class="login-title">Sign in</h1>
 
-      <form id="loginEmailStep" novalidate>
-        <p class="hint center">Use the email registered by Voila.</p>
+      <form id="loginSignInForm" novalidate>
+        <p class="hint center">Sign in with your Voila email and password.</p>
         <label class="field"><span>Email</span>
           <input id="loginEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@example.com">
         </label>
-        <button id="loginContinue" type="submit" class="toggle start small">Continue</button>
-      </form>
-
-      <form id="loginPasswordStep" novalidate hidden>
-        <p class="hint center" id="loginAsPassword"></p>
         <label class="field"><span>Password</span>
           <input id="loginPassword" type="password" autocomplete="current-password">
         </label>
         <button id="loginSubmit" type="submit" class="toggle start small">Sign in</button>
-        <div class="center"><button id="changeEmail1" type="button" class="link">Switch email</button></div>
-        <p class="hint center">Forgot your password? Ask your manager to reset it.</p>
+        <div class="center login-switch">
+          <button id="showSetPassword" type="button" class="link">First time or password reset? Set password</button>
+        </div>
+        <p class="hint center">Need an invite code or password reset? Ask your manager.</p>
       </form>
 
-      <form id="loginCreateStep" novalidate hidden>
-        <p class="hint center" id="loginAsCreate"></p>
-        <p class="hint center">First time here: create your password (at least 6 characters).</p>
-        <label class="field"><span>Create password</span>
-          <input id="newPassword" type="password" autocomplete="new-password">
+      <form id="loginCreateForm" novalidate hidden>
+        <p class="hint center">Enter your email, the one-time invite code from your manager, and a new password (at least 10 characters).</p>
+        <label class="field"><span>Email</span>
+          <input id="createEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@example.com">
+        </label>
+        <label class="field"><span>Invite code</span>
+          <input id="inviteCode" type="text" autocomplete="one-time-code" placeholder="XXXXX-XXXXX" maxlength="32">
+        </label>
+        <label class="field"><span>New password (min. 10 characters)</span>
+          <input id="newPassword" type="password" autocomplete="new-password" maxlength="128">
         </label>
         <label class="field"><span>Confirm password</span>
-          <input id="newPassword2" type="password" autocomplete="new-password">
+          <input id="newPassword2" type="password" autocomplete="new-password" maxlength="128">
         </label>
-        <button id="createSubmit" type="submit" class="toggle start small">Create password &amp; sign in</button>
-        <div class="center"><button id="changeEmail2" type="button" class="link">Switch email</button></div>
+        <button id="createSubmit" type="submit" class="toggle start small">Set password &amp; sign in</button>
+        <div class="center login-switch">
+          <button id="backToSignIn" type="button" class="link">Back to sign in</button>
+        </div>
       </form>
-
-      <div id="loginNotAllowed" hidden>
-        <p class="not-allowed">This email is not authorized.</p>
-        <p class="hint center">Ask your manager to add your email to the <b>Employees</b> tab in the spreadsheet and set it to <b>Active</b>.</p>
-        <button id="changeEmail3" type="button" class="toggle start small">Switch email</button>
-      </div>
 
       <div id="loginMsg" class="msg" role="status"></div>
     </section>
@@ -75,39 +74,40 @@
       </nav>
 
       <div id="trackerView" role="tabpanel">
-      <div id="status" class="status">Not clocked in</div>
-      <div id="timer" class="timer">00:00:00</div>
+        <div id="status" class="status">Not clocked in</div>
+        <div id="timer" class="timer">00:00:00</div>
 
-      <label class="field" id="clientField">
-        <span>Customer</span>
-        <select id="client"></select>
-      </label>
-      <label class="field" id="taskField">
-        <span>Task / note (optional)</span>
-        <input id="task" type="text" maxlength="120" placeholder="e.g., reel/stories">
-      </label>
-      <div id="current" class="current" hidden></div>
+        <label class="field" id="clientField">
+          <span>Customer</span>
+          <select id="client"></select>
+        </label>
+        <label class="field" id="taskField">
+          <span>Task / note (optional)</span>
+          <input id="task" type="text" maxlength="200" placeholder="e.g., reel/stories">
+        </label>
+        <div id="current" class="current" hidden></div>
 
-      <button id="toggle" type="button" class="toggle start">Clock In</button>
-      <div id="msg" class="msg" role="status"></div>
+        <button id="toggle" type="button" class="toggle start">Clock In</button>
+        <button id="addHoursBtn" type="button" class="secondary-btn">+ Add hours manually</button>
+        <div id="msg" class="msg" role="status"></div>
 
-      <div class="totals">
-        <div><span>Today's total</span><strong id="today">–</strong></div>
-        <div><span>This week</span><strong id="week">–</strong></div>
-      </div>
-
-      <div class="recent">
-        <div class="recent-head">
-          <strong>Recent entries</strong>
-          <button id="refresh" type="button" class="link small-link">Refresh</button>
+        <div class="totals">
+          <div><span>Today's total</span><strong id="today">–</strong></div>
+          <div><span>This week</span><strong id="week">–</strong></div>
         </div>
-        <div id="weekRange" class="hint"></div>
-        <table class="sessions">
-          <thead><tr><th>Date</th><th>Customer / task</th><th>Start</th><th>End</th><th>Hours</th></tr></thead>
-          <tbody id="entriesBody"></tbody>
-        </table>
-        <div id="entriesMsg" class="msg"></div>
-      </div>
+
+        <div class="recent">
+          <div class="recent-head">
+            <strong>Recent entries</strong>
+            <button id="refresh" type="button" class="link small-link">Refresh</button>
+          </div>
+          <div id="weekRange" class="hint"></div>
+          <table class="sessions">
+            <thead><tr><th>Date</th><th>Customer / task</th><th>Start</th><th>End</th><th class="num">Hours</th><th class="act"></th></tr></thead>
+            <tbody id="entriesBody"></tbody>
+          </table>
+          <div id="entriesMsg" class="msg"></div>
+        </div>
       </div>
 
       <div id="historyView" role="tabpanel" hidden>
@@ -129,9 +129,12 @@
         <div id="sumStatus" class="hint center"></div>
 
         <div class="recent">
-          <div class="recent-head"><strong>Shifts</strong></div>
+          <div class="recent-head">
+            <strong>Shifts</strong>
+            <button id="historyAddHoursBtn" type="button" class="link small-link">+ Add hours</button>
+          </div>
           <table class="sessions shifts">
-            <thead><tr><th>Date</th><th>In – Out</th><th>Customer / task</th><th class="num">Hours</th><th class="num">Pay</th></tr></thead>
+            <thead><tr><th>Date</th><th>In – Out</th><th>Customer / task</th><th class="num">Hours</th><th class="num">Pay</th><th class="act"></th></tr></thead>
             <tbody id="shiftsBody"></tbody>
           </table>
           <div id="shiftsMsg" class="msg"></div>
@@ -148,6 +151,44 @@
     <footer class="foot">
       <span id="installHint">Tip: bookmark this page or add it to your Home Screen for quick access.</span>
     </footer>
+  </div>
+
+  <!-- Add / Edit hours modal -->
+  <div id="entryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="entryModalTitle" class="modal-title">Add hours</h2>
+        <button id="entryModalClose" type="button" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <p id="entryModalHint" class="hint" hidden></p>
+      <form id="entryForm" novalidate>
+        <label class="field"><span>Date</span>
+          <input id="entryDate" type="date" required>
+        </label>
+        <div class="time-row">
+          <label class="field"><span>Start time</span>
+            <input id="entryStart" type="time" required>
+          </label>
+          <label class="field"><span>End time</span>
+            <input id="entryEnd" type="time" required>
+          </label>
+        </div>
+        <label class="field"><span>Customer</span>
+          <select id="entryClient" required></select>
+        </label>
+        <label class="field"><span>Task / note (optional)</span>
+          <input id="entryTask" type="text" maxlength="200" placeholder="e.g., reel/stories">
+        </label>
+        <div id="entryOverlapBox" class="overlap-box" hidden>
+          <p id="entryOverlapText"></p>
+        </div>
+        <div id="entryMsg" class="msg" role="status"></div>
+        <div class="modal-actions">
+          <button id="entryCancelBtn" type="button" class="secondary-btn">Cancel</button>
+          <button id="entrySaveBtn" type="submit" class="toggle start small">Save hours</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="app.js"></script>

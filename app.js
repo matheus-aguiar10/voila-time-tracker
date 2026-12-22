@@ -1,6 +1,6 @@
 // Voila Marketing Time Tracker - hosted web app.
-// Same backend contract as the v4 Chrome extension (Apps Script web app + app token).
-// Storage: localStorage instead of chrome.storage.local.
+// Same backend contract as the Apps Script web app.
+// Storage: localStorage.
 
 const CONFIG = {
   url: "https://script.google.com/macros/s/AKfycbxsC5ZxFOQovNYwxY2HpAwl5yRvOLsw0y4Nw8HKDIueDK2pq-bpvTjrDiRT2ZAyCKqK/exec",
@@ -15,6 +15,9 @@ const KEYS = {
   lastClient: "voila_last_client",
   lastTask: "voila_last_task"
 };
+
+const MIN_PASSWORD = 10;
+const MAX_PASSWORD = 128;
 
 const $ = (id) => document.getElementById(id);
 
@@ -54,35 +57,46 @@ async function api(payload, opts) {
 const ERROR_TEXT_EN = {
   unauthorized: "Your session expired or your access was deactivated. Please sign in again.",
   account_inactive: "Your account is inactive. Please contact your manager.",
-  not_authorized: "This email is not authorized. Ask your manager to add it to the Employees tab in the spreadsheet.",
-  wrong_password: "Incorrect password.",
+  invalid_credentials: "Invalid email or password.",
+  not_authorized: "Invalid email or password.",
+  wrong_password: "Invalid email or password.",
   locked: "Too many wrong attempts. Please try again in a few minutes.",
   rate_limited: "Too many requests. Please wait a moment and try again.",
   too_many_requests: "Too many requests. Please wait a moment and try again.",
-  password_too_short: "Your password must be at least 6 characters.",
-  weak_password: "Your password must be at least 6 characters.",
-  already_has_password: "This email already has a password. Please sign in with your password.",
-  password_exists: "This email already has a password. Please sign in with your password.",
-  needs_password: "You haven't created your password yet. Please create one to sign in.",
+  password_too_short: "Your password must be at least 10 characters.",
+  weak_password: "Your password must be at least 10 characters.",
+  password_too_long: "Your password must be at most 128 characters.",
+  invite_code_required: "Enter the invite code provided by your manager.",
+  invalid_invite_code: "Invalid or expired invite code. Ask your manager for a new one.",
+  already_has_password: "Invalid or expired invite code. Ask your manager for a new one.",
+  password_exists: "Invalid or expired invite code. Ask your manager for a new one.",
+  needs_password: "First time here? Use the 'Set password' link below with your manager's invite code.",
   invalid_email: "Enter a valid email.",
   missing_client: "Choose a customer.",
+  invalid_customer: "Choose an active customer from the list.",
+  invalid_date: "Enter a valid date.",
+  invalid_time: "Enter valid start and end times.",
+  end_before_start: "End time must be after start time.",
+  future_date: "You can't log hours for a future date.",
+  future_time: "End time can't be in the future.",
+  too_long: "That shift is longer than the allowed maximum.",
+  period_paid: "This pay period is already marked as paid and can't be changed.",
+  not_found: "We couldn't find that shift. Refresh and try again.",
   server_error: "Something went wrong on the server. Please try again.",
   bad_request: "The request was invalid. Please try again.",
-  unknown_action: "Something went wrong. Please try again."
+  unknown_action: "This action requires the latest spreadsheet update. Please ask your manager."
 };
 
 function errorText(res, fallback) {
   const code = res && res.error ? String(res.error) : "";
   const raw = String((res && (res.message || res.lockedMessage)) || "");
-  if (code === "wrong_password") {
-    const m = /(\d+)/.exec(raw);
-    if (m) { const n = Number(m[1]); return "Incorrect password. " + n + (n === 1 ? " attempt" : " attempts") + " left."; }
-    return ERROR_TEXT_EN.wrong_password;
-  }
   if (code === "locked") {
     const m = /(\d+)/.exec(raw);
     if (m) { const n = Number(m[1]); return "Too many wrong attempts. Try again in " + n + (n === 1 ? " minute." : " minutes."); }
     return ERROR_TEXT_EN.locked;
+  }
+  if (code === "too_long" && res && res.maxHours) {
+    return "A single shift can't be longer than " + res.maxHours + " hours.";
   }
   if (code && Object.prototype.hasOwnProperty.call(ERROR_TEXT_EN, code)) return ERROR_TEXT_EN[code];
   return fallback || "Something went wrong. Please try again.";
@@ -135,12 +149,25 @@ function shortDate(ymd) {
   return m && d ? Number(m) + "/" + Number(d) : String(ymd || "");
 }
 
+function todayYmd() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
+function nowHm() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
 // ---------------- State ----------------
 
 let me = { email: "", name: "", sessionToken: "" };
 let state = { running: false, startedAt: null, statusAt: null, statusPerf: 0 };
 let lastStatus = null;
-let loginEmail = "";
+let activeClients = [];
 let busy = false;
 
 function showMsg(el, text, kind) {
@@ -153,11 +180,12 @@ function showView(name) {
   $("logout").hidden = !(me.sessionToken && name === "main");
 }
 
-function fillClients(list, selected) {
-  const sel = $("client");
+function populateSelect(sel, list, selected, extraOption) {
   const cur = selected || sel.value;
   sel.innerHTML = "";
-  (list && list.length ? list : ["Meeting", "Other"]).forEach((c) => {
+  const items = (list && list.length ? list.slice() : ["Meeting", "Other"]);
+  if (extraOption && items.indexOf(extraOption) < 0) items.unshift(extraOption);
+  items.forEach((c) => {
     const o = document.createElement("option");
     o.value = c; o.textContent = c;
     sel.appendChild(o);
@@ -165,25 +193,41 @@ function fillClients(list, selected) {
   if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
 }
 
+function fillClients(list, selected) {
+  if (list && list.length) activeClients = list.slice();
+  populateSelect($("client"), activeClients, selected);
+}
+
 // ---------------- Login ----------------
 
-function loginStep(step) {
-  ["loginEmailStep", "loginPasswordStep", "loginCreateStep", "loginNotAllowed"].forEach((id) => { $(id).hidden = id !== step; });
+function setLoginMode(mode) {
+  const isCreate = mode === "create";
+  $("loginSignInForm").hidden = isCreate;
+  $("loginCreateForm").hidden = !isCreate;
+  $("loginTitle").textContent = isCreate ? "Set your password" : "Sign in";
+  showMsg("loginMsg", "");
+  if (isCreate) {
+    if (!$("createEmail").value && $("loginEmail").value) $("createEmail").value = $("loginEmail").value;
+    setTimeout(() => { try { ($("createEmail").value ? $("inviteCode") : $("createEmail")).focus({ preventScroll: true }); } catch (e) {} }, 50);
+  } else {
+    if (!$("loginEmail").value && $("createEmail").value) $("loginEmail").value = $("createEmail").value;
+    setTimeout(() => { try { ($("loginEmail").value ? $("loginPassword") : $("loginEmail")).focus({ preventScroll: true }); } catch (e) {} }, 50);
+  }
 }
 
 function showLogin(message, kind) {
   me = { email: "", name: "", sessionToken: "" };
   historyData = null; selectedPeriodId = "";
+  closeEntryModal();
   switchTab("tracker");
   showView("login");
   $("who").textContent = "";
-  loginStep("loginEmailStep");
+  setLoginMode("signin");
   const saved = lsGet(KEYS.lastLoginEmail);
   if (!$("loginEmail").value && saved) $("loginEmail").value = saved;
-  $("loginPassword").value = ""; $("newPassword").value = ""; $("newPassword2").value = "";
+  $("loginPassword").value = ""; $("inviteCode").value = ""; $("newPassword").value = ""; $("newPassword2").value = "";
   showMsg("loginMsg", message || "", kind || (message ? "warn" : ""));
   document.title = "Voila Time Tracker";
-  setTimeout(() => { try { $("loginEmail").focus({ preventScroll: true }); } catch (e) {} }, 50);
 }
 
 // True if the response ends the session (caller stops).
@@ -197,9 +241,9 @@ function handleSessionError(res) {
   return false;
 }
 
-async function signedIn(res) {
+async function signedIn(res, fallbackEmail) {
   saveSession(res);
-  me = { email: res.email || loginEmail, name: res.name || "", sessionToken: res.sessionToken };
+  me = { email: res.email || fallbackEmail || "", name: res.name || "", sessionToken: res.sessionToken };
   lsSet(KEYS.lastLoginEmail, me.email);
   showView("main");
   $("who").textContent = me.name || me.email;
@@ -210,52 +254,23 @@ async function signedIn(res) {
   await refresh();
 }
 
-async function submitEmail(ev) {
+async function submitSignIn(ev) {
   ev.preventDefault();
   const email = $("loginEmail").value.trim().toLowerCase();
-  if (!email || email.indexOf("@") < 1) { showMsg("loginMsg", "Enter a valid email.", "warn"); return; }
-  $("loginContinue").disabled = true;
-  showMsg("loginMsg", "Checking…");
-  try {
-    const res = await api({ action: "auth_check", email }, { noSession: true });
-    if (!res.ok) { showMsg("loginMsg", errorText(res, "Couldn't check your email."), "error"); return; }
-    loginEmail = email;
-    if (res.status === "not_authorized") { loginStep("loginNotAllowed"); showMsg("loginMsg", ""); return; }
-    if (res.status === "needs_password") {
-      $("loginAsCreate").textContent = email;
-      loginStep("loginCreateStep");
-      showMsg("loginMsg", res.locked ? errorText({ error: "locked", message: res.lockedMessage }) : "", "warn");
-      setTimeout(() => $("newPassword").focus(), 50);
-      return;
-    }
-    $("loginAsPassword").textContent = res.name ? res.name + " · " + email : email;
-    loginStep("loginPasswordStep");
-    showMsg("loginMsg", res.locked ? errorText({ error: "locked", message: res.lockedMessage }) : "", "warn");
-    setTimeout(() => $("loginPassword").focus(), 50);
-  } catch (e) {
-    showMsg("loginMsg", connErrorText(e), "error");
-  } finally {
-    $("loginContinue").disabled = false;
-  }
-}
-
-async function submitPassword(ev) {
-  ev.preventDefault();
   const password = $("loginPassword").value;
+  if (!email || email.indexOf("@") < 1) { showMsg("loginMsg", "Enter a valid email.", "warn"); return; }
   if (!password) { showMsg("loginMsg", "Enter your password.", "warn"); return; }
   $("loginSubmit").disabled = true;
   showMsg("loginMsg", "Signing in…");
   try {
-    const res = await api({ action: "login", email: loginEmail, password }, { noSession: true });
+    const res = await api({ action: "login", email, password }, { noSession: true });
     if (!res.ok) {
-      if (res.error === "needs_password") { loginStep("loginCreateStep"); $("loginAsCreate").textContent = loginEmail; }
-      if (res.error === "not_authorized" || res.error === "account_inactive") { loginStep("loginNotAllowed"); }
       showMsg("loginMsg", errorText(res, "Couldn't sign in."), "error");
       return;
     }
     $("loginPassword").value = "";
     showMsg("loginMsg", "");
-    await signedIn(res);
+    await signedIn(res, email);
   } catch (e) {
     showMsg("loginMsg", connErrorText(e), "error");
   } finally {
@@ -265,34 +280,30 @@ async function submitPassword(ev) {
 
 async function submitCreate(ev) {
   ev.preventDefault();
+  const email = $("createEmail").value.trim().toLowerCase();
+  const inviteCode = $("inviteCode").value.trim();
   const p1 = $("newPassword").value, p2 = $("newPassword2").value;
-  if (p1.length < 6) { showMsg("loginMsg", "Your password must be at least 6 characters.", "warn"); return; }
+  if (!email || email.indexOf("@") < 1) { showMsg("loginMsg", "Enter a valid email.", "warn"); return; }
+  if (!inviteCode) { showMsg("loginMsg", "Enter the invite code from your manager.", "warn"); return; }
+  if (p1.length < MIN_PASSWORD) { showMsg("loginMsg", "Your password must be at least " + MIN_PASSWORD + " characters.", "warn"); return; }
+  if (p1.length > MAX_PASSWORD) { showMsg("loginMsg", "Your password must be at most " + MAX_PASSWORD + " characters.", "warn"); return; }
   if (p1 !== p2) { showMsg("loginMsg", "The passwords don't match.", "warn"); return; }
   $("createSubmit").disabled = true;
   showMsg("loginMsg", "Saving…");
   try {
-    const res = await api({ action: "set_password", email: loginEmail, password: p1 }, { noSession: true });
+    const res = await api({ action: "set_password", email, password: p1, inviteCode }, { noSession: true });
     if (!res.ok) {
-      if (res.error === "password_exists" || res.error === "already_has_password") { loginStep("loginPasswordStep"); $("loginAsPassword").textContent = loginEmail; }
-      if (res.error === "not_authorized" || res.error === "account_inactive") { loginStep("loginNotAllowed"); }
-      showMsg("loginMsg", errorText(res, "Couldn't create your password."), "error");
+      showMsg("loginMsg", errorText(res, "Couldn't set your password."), "error");
       return;
     }
-    $("newPassword").value = ""; $("newPassword2").value = "";
+    $("inviteCode").value = ""; $("newPassword").value = ""; $("newPassword2").value = "";
     showMsg("loginMsg", "");
-    await signedIn(res);
+    await signedIn(res, email);
   } catch (e) {
     showMsg("loginMsg", connErrorText(e), "error");
   } finally {
     $("createSubmit").disabled = false;
   }
-}
-
-function changeEmail() {
-  loginStep("loginEmailStep");
-  showMsg("loginMsg", "");
-  $("loginPassword").value = ""; $("newPassword").value = ""; $("newPassword2").value = "";
-  setTimeout(() => $("loginEmail").focus(), 50);
 }
 
 async function logout() {
@@ -330,7 +341,7 @@ function render(st) {
     $("current").hidden = false;
     $("current").textContent = (st.client || "") + (st.task ? " – " + st.task : "");
     document.title = "● Clocked in · Voila Time Tracker";
-    if (st.openTooLong) showMsg("msg", "You've been clocked in for a long time. Did you forget to clock out?", "warn");
+    if (st.openTooLong) showMsg("msg", "You've been clocked in for a long time. Use Edit on the shift below to fix the end time.", "warn");
   } else {
     $("status").textContent = "Not clocked in";
     $("status").className = "status";
@@ -385,6 +396,19 @@ async function loadEntries() {
   }
 }
 
+function entryTags(x) {
+  return (x.running ? " (running)" : "") + (x.manual ? " (manual)" : "") + (x.edited ? " (edited)" : "") + (x.check ? " (check)" : "");
+}
+
+function makeEditButton(entry) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "edit-btn";
+  btn.textContent = "Edit";
+  btn.addEventListener("click", () => openEditModal(entry));
+  return btn;
+}
+
 function renderEntries(res) {
   const body = $("entriesBody");
   body.innerHTML = "";
@@ -397,7 +421,7 @@ function renderEntries(res) {
     if (x.running) tr.className = "running";
     const cells = [
       (dayLabel(x.day) ? dayLabel(x.day) + " " : "") + shortDate(x.date),
-      (x.client || "") + (x.task ? " / " + x.task : "") + (x.manual ? " (manual)" : ""),
+      (x.client || "") + (x.task ? " / " + x.task : "") + entryTags(x),
       fmtTime(x.start),
       x.running ? "now" : fmtTime(x.end),
       Number(x.hours).toFixed(2)
@@ -409,6 +433,15 @@ function renderEntries(res) {
       if (i === 4) td.className = "num";
       tr.appendChild(td);
     });
+    const actTd = document.createElement("td");
+    actTd.className = "act";
+    if (x.row && x.editable !== false && !x.paid) {
+      actTd.appendChild(makeEditButton({
+        row: x.row, date: x.date, start: x.start, end: x.end,
+        client: x.client, task: x.task, running: !!x.running
+      }));
+    }
+    tr.appendChild(actTd);
     body.appendChild(tr);
   });
 }
@@ -443,6 +476,121 @@ async function toggle() {
   } finally {
     busy = false;
     btn.disabled = false;
+  }
+}
+
+// ---------------- Add / Edit Hours Modal ----------------
+
+let modalMode = "add"; // "add" | "edit"
+let editRow = null;
+let pendingOverlapConfirm = false;
+
+function resetModalOverlap() {
+  pendingOverlapConfirm = false;
+  $("entryOverlapBox").hidden = true;
+  $("entryOverlapText").textContent = "";
+  $("entrySaveBtn").textContent = modalMode === "edit" ? "Save changes" : "Save hours";
+}
+
+function openAddModal() {
+  modalMode = "add";
+  editRow = null;
+  $("entryModalTitle").textContent = "Add hours";
+  $("entryModalHint").textContent = "Log hours you worked when you forgot to clock in or out.";
+  $("entryModalHint").hidden = false;
+  const today = todayYmd();
+  $("entryDate").max = today;
+  $("entryDate").value = today;
+  $("entryStart").value = "09:00";
+  $("entryEnd").value = "12:00";
+  populateSelect($("entryClient"), activeClients, lsGet(KEYS.lastClient));
+  $("entryTask").value = "";
+  resetModalOverlap();
+  showMsg("entryMsg", "");
+  $("entryModal").hidden = false;
+  setTimeout(() => { try { $("entryDate").focus(); } catch (e) {} }, 30);
+}
+
+function openEditModal(entry) {
+  modalMode = "edit";
+  editRow = entry.row;
+  $("entryModalTitle").textContent = entry.running ? "Edit & close running shift" : "Edit shift";
+  if (entry.running) {
+    $("entryModalHint").textContent = "This shift is still running. Set the end time to close and save it.";
+    $("entryModalHint").hidden = false;
+  } else {
+    $("entryModalHint").textContent = "Edited shifts are marked as edited for payroll.";
+    $("entryModalHint").hidden = false;
+  }
+  const today = todayYmd();
+  $("entryDate").max = today;
+  $("entryDate").value = entry.date || today;
+  $("entryStart").value = entry.start || "";
+  $("entryEnd").value = entry.running ? nowHm() : (entry.end || "");
+  populateSelect($("entryClient"), activeClients, entry.client, entry.client);
+  $("entryTask").value = entry.task || "";
+  resetModalOverlap();
+  showMsg("entryMsg", "");
+  $("entryModal").hidden = false;
+  setTimeout(() => { try { (entry.running ? $("entryEnd") : $("entryStart")).focus(); } catch (e) {} }, 30);
+}
+
+function closeEntryModal() {
+  $("entryModal").hidden = true;
+  editRow = null;
+  resetModalOverlap();
+  showMsg("entryMsg", "");
+}
+
+async function submitEntryForm(ev) {
+  ev.preventDefault();
+  const date = $("entryDate").value.trim();
+  const start = $("entryStart").value.trim();
+  const end = $("entryEnd").value.trim();
+  const client = $("entryClient").value;
+  const task = $("entryTask").value.trim();
+
+  if (!date) { showMsg("entryMsg", "Choose a date.", "warn"); return; }
+  if (!start || !end) { showMsg("entryMsg", "Enter both start and end times.", "warn"); return; }
+  if (end <= start) { showMsg("entryMsg", "End time must be after start time.", "warn"); return; }
+  if (!client) { showMsg("entryMsg", "Choose a customer.", "warn"); return; }
+
+  const payload = modalMode === "edit"
+    ? { action: "edit", row: editRow, date, start, end, client, task, confirmOverlap: pendingOverlapConfirm }
+    : { action: "manual", date, start, end, client, task, confirmOverlap: pendingOverlapConfirm };
+
+  $("entrySaveBtn").disabled = true;
+  showMsg("entryMsg", "Saving…");
+  try {
+    const res = await api(payload);
+    if (handleSessionError(res)) { closeEntryModal(); return; }
+    if (!res.ok) {
+      if (res.error === "overlap") {
+        pendingOverlapConfirm = true;
+        const first = (res.overlaps && res.overlaps[0]) || null;
+        const desc = first
+          ? (shortDate(first.date) + " " + fmtTime(first.start) + "–" + (first.end ? fmtTime(first.end) : "now") + " (" + first.client + ")")
+          : "another shift";
+        $("entryOverlapText").textContent = "This overlaps with " + desc + ". Click 'Save anyway' to keep both.";
+        $("entryOverlapBox").hidden = false;
+        $("entrySaveBtn").textContent = "Save anyway";
+        showMsg("entryMsg", "");
+        return;
+      }
+      showMsg("entryMsg", errorText(res, "Couldn't save hours."), "error");
+      return;
+    }
+    lsSet(KEYS.lastClient, client);
+    const wasEdit = modalMode === "edit";
+    closeEntryModal();
+    render(res);
+    showMsg("msg", wasEdit ? "Shift updated." : "Manual hours added.", "ok");
+    await loadEntries();
+    if (activeTab === "history" || historyData) await loadHistory();
+  } catch (e) {
+    showMsg("entryMsg", connErrorText(e), "error");
+  } finally {
+    $("entrySaveBtn").disabled = false;
   }
 }
 
@@ -485,8 +633,7 @@ function entryDate(ymd) {
   return p.length === 3 ? MONTHS[Number(p[1]) - 1] + " " + Number(p[2]) : String(ymd || "");
 }
 
-// Accepts the new History & Pay fields and falls back to the older history fields
-// (start/end/hours/amount/rate/sessions) if the backend has not been updated yet.
+// Accepts the History & Pay fields and falls back to older history fields
 function normalizeHistory(res) {
   const rate = res.hourlyRate != null ? Number(res.hourlyRate) : null;
   const periods = (res.periods || []).map((p) => {
@@ -496,14 +643,18 @@ function normalizeHistory(res) {
     const pRate = p.hourlyRate != null ? Number(p.hourlyRate) : (p.rate != null ? Number(p.rate) : rate);
     const totalPay = Number(p.totalPay != null ? p.totalPay : p.amount) || 0;
     const src = p.entries || (p.sessions || []).map((x) => ({
+      row: x.row || null,
       date: x.date, clockIn: x.start, clockOut: x.end, durationHours: x.hours,
-      customer: x.client, task: x.task, running: x.running, manual: x.manual, paid: x.paid, check: x.check,
+      customer: x.client, task: x.task, running: x.running, manual: x.manual, edited: x.edited,
+      paid: x.paid, editable: x.editable, check: x.check,
       pay: (!x.running && !x.check) ? Math.round((Number(x.hours) || 0) * (pRate || 0) * 100) / 100 : 0
     }));
     const entries = src.map((e) => ({
+      row: e.row || null,
       date: e.date, clockIn: e.clockIn || "", clockOut: e.clockOut || "",
       durationHours: Number(e.durationHours) || 0, customer: e.customer || "", task: e.task || "",
-      pay: Number(e.pay) || 0, running: !!e.running, manual: !!e.manual, paid: !!e.paid, check: !!e.check
+      pay: Number(e.pay) || 0, running: !!e.running, manual: !!e.manual, edited: !!e.edited,
+      paid: !!e.paid, editable: e.editable !== false && !e.paid, check: !!e.check
     })).sort((a, b) => (b.date + b.clockIn).localeCompare(a.date + a.clockIn));
     return {
       id: p.id || startDate, startDate, endDate, label: periodLabel({ label: p.label, startDate, endDate }),
@@ -564,11 +715,10 @@ function renderHistory() {
   p.entries.forEach((e) => {
     const tr = document.createElement("tr");
     if (e.running) tr.className = "running";
-    const note = (e.running ? " (running)" : "") + (e.manual ? " (manual)" : "") + (e.check ? " (check)" : "");
     const cells = [
       [entryDate(e.date), ""],
       [fmtTime(e.clockIn) + " – " + (e.running ? "now" : fmtTime(e.clockOut)), ""],
-      [(e.customer || "") + (e.task ? " / " + e.task : "") + note, "wrap"],
+      [(e.customer || "") + (e.task ? " / " + e.task : "") + entryTags(e), "wrap"],
       [e.durationHours.toFixed(2), "num"],
       [e.running ? "–" : fmtMoney(e.pay, h.currency), "num"]
     ];
@@ -578,6 +728,15 @@ function renderHistory() {
       if (cls) td.className = cls;
       tr.appendChild(td);
     });
+    const actTd = document.createElement("td");
+    actTd.className = "act";
+    if (e.row && e.editable && !e.paid && !p.paid) {
+      actTd.appendChild(makeEditButton({
+        row: e.row, date: e.date, start: e.clockIn, end: e.clockOut,
+        client: e.customer, task: e.task, running: !!e.running
+      }));
+    }
+    tr.appendChild(actTd);
     body.appendChild(tr);
   });
 
@@ -601,10 +760,13 @@ function renderHistory() {
     list.appendChild(b);
   });
 }
+
 // ---------------- Boot ----------------
 
 document.addEventListener("DOMContentLoaded", async () => {
   $("toggle").addEventListener("click", toggle);
+  $("addHoursBtn").addEventListener("click", openAddModal);
+  $("historyAddHoursBtn").addEventListener("click", openAddModal);
   $("refresh").addEventListener("click", () => refresh());
   $("client").addEventListener("change", () => lsSet(KEYS.lastClient, $("client").value));
   $("task").addEventListener("change", () => lsSet(KEYS.lastTask, $("task").value.trim()));
@@ -613,10 +775,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("tabBtnHistory").addEventListener("click", () => switchTab("history"));
   $("historyRefresh").addEventListener("click", () => loadHistory());
   $("periodSelect").addEventListener("change", () => { selectedPeriodId = $("periodSelect").value; renderHistory(); });
-  $("loginEmailStep").addEventListener("submit", submitEmail);
-  $("loginPasswordStep").addEventListener("submit", submitPassword);
-  $("loginCreateStep").addEventListener("submit", submitCreate);
-  ["changeEmail1", "changeEmail2", "changeEmail3"].forEach((id) => $(id).addEventListener("click", changeEmail));
+  $("loginSignInForm").addEventListener("submit", submitSignIn);
+  $("loginCreateForm").addEventListener("submit", submitCreate);
+  $("showSetPassword").addEventListener("click", () => setLoginMode("create"));
+  $("backToSignIn").addEventListener("click", () => setLoginMode("signin"));
+
+  $("entryForm").addEventListener("submit", submitEntryForm);
+  $("entryModalClose").addEventListener("click", closeEntryModal);
+  $("entryCancelBtn").addEventListener("click", closeEntryModal);
+  $("entryModal").addEventListener("click", (ev) => { if (ev.target === $("entryModal")) closeEntryModal(); });
+  ["entryDate", "entryStart", "entryEnd"].forEach((id) => $(id).addEventListener("input", resetModalOverlap));
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("entryModal").hidden) closeEntryModal(); });
+
   setInterval(tick, 1000);
 
   // Re-sync when the tab comes back to the foreground (phones suspend timers).

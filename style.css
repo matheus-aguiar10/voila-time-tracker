@@ -16,7 +16,7 @@ body {
 
 .card {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   background: #fff;
   border-radius: 16px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .08);
@@ -51,6 +51,14 @@ header { text-align: center; margin-bottom: 8px; }
 .toggle:disabled { opacity: .6; cursor: default; }
 .toggle:hover:not(:disabled) { filter: brightness(1.06); }
 
+.secondary-btn {
+  width: 100%; padding: 11px 12px; font-size: 14px; font-weight: 600;
+  border: 1px solid #e3bcd3; border-radius: 10px; background: #fdf6fa; color: #B80071;
+  cursor: pointer; margin-top: 8px;
+}
+.secondary-btn:hover:not(:disabled) { background: #fae7f2; }
+.secondary-btn:disabled { opacity: .6; cursor: default; }
+
 .msg { min-height: 18px; font-size: 12px; text-align: center; margin-top: 8px; color: #666; }
 .msg.error { color: #b00020; }
 .msg.warn { color: #a15c00; }
@@ -68,10 +76,10 @@ header { text-align: center; margin-bottom: 8px; }
 
 .hint { font-size: 12px; color: #888; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .center { text-align: center; }
+.login-switch { margin-top: 10px; }
 
 .login-title { text-align: center; color: #B80071; font-size: 18px; font-weight: 700; margin: 8px 0 4px; }
 #login form { margin: 0; }
-.not-allowed { text-align: center; color: #b00020; font-weight: 600; margin: 10px 0 4px; }
 
 .recent { margin-top: 16px; }
 .recent-head { display: flex; justify-content: space-between; align-items: center; }
@@ -82,16 +90,17 @@ table.sessions { width: 100%; border-collapse: collapse; font-size: 12px; margin
 table.sessions th { text-align: left; color: #B80071; border-bottom: 1px solid #B80071; padding: 5px 3px; font-weight: 600; }
 table.sessions td { border-bottom: 1px solid #eee; padding: 5px 3px; vertical-align: top; white-space: nowrap; }
 table.sessions td.wrap { white-space: normal; overflow-wrap: anywhere; }
-table.sessions td.num { text-align: right; }
-table.sessions th.num { text-align: right; }
+table.sessions td.num, table.sessions th.num { text-align: right; }
+table.sessions td.act, table.sessions th.act { text-align: right; width: 1%; padding-left: 6px; }
 table.sessions tr.running td { color: #1a8f3c; }
 
-.foot { text-align: center; font-size: 11px; color: #aaa; margin-top: 14px; }
-
-@media (max-width: 520px) {
-  body { padding: 0; background: #fff; }
-  .card { max-width: none; border-radius: 0; box-shadow: none; padding: 20px 18px 16px; min-height: 100vh; }
+.edit-btn {
+  border: 1px solid #e3bcd3; background: #fff; color: #B80071; border-radius: 6px;
+  font-size: 11px; font-weight: 600; padding: 2px 7px; cursor: pointer;
 }
+.edit-btn:hover { background: #fdf6fa; border-color: #B80071; }
+
+.foot { text-align: center; font-size: 11px; color: #aaa; margin-top: 14px; }
 
 /* Tabs: Tracker | History & Pay */
 .tabs { display: flex; gap: 4px; background: #faf6f0; border-radius: 10px; padding: 4px; margin: 6px 0 10px; }
@@ -100,7 +109,7 @@ table.sessions tr.running td { color: #1a8f3c; }
 .tab:focus-visible { outline: 2px solid rgba(184, 0, 113, .35); }
 
 /* History & Pay */
-.card:has(#historyView:not([hidden])) { max-width: 520px; }
+.card:has(#historyView:not([hidden])) { max-width: 600px; }
 .history-head { margin-top: 4px; }
 .history-head strong { color: #B80071; font-size: 14px; }
 .period-field { margin: 6px 0 2px; }
@@ -132,7 +141,35 @@ table.shifts td.wrap { white-space: normal; }
 .badge.paid { background: #e5f5ea; color: #1a8f3c; }
 .badge.pending { background: #f1ece6; color: #777; }
 
+/* Modal: Add / Edit hours */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(20, 14, 18, .48);
+  display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 100;
+}
+.modal-card {
+  width: 100%; max-width: 400px; background: #fff; border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .2); padding: 18px 20px 18px;
+  max-height: 92vh; overflow-y: auto;
+}
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.modal-title { margin: 0; font-size: 17px; color: #B80071; font-weight: 700; }
+.modal-close {
+  border: 0; background: none; color: #888; font-size: 24px; line-height: 1;
+  cursor: pointer; padding: 0 4px;
+}
+.modal-close:hover { color: #222; }
+.time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.overlap-box {
+  background: #fff6e5; border: 1px solid #f0cfa0; border-radius: 8px;
+  padding: 8px 10px; margin: 6px 0; font-size: 12px; color: #804800;
+}
+.overlap-box p { margin: 0; }
+.modal-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 10px; }
+.modal-actions .secondary-btn, .modal-actions .toggle { margin-top: 0; padding: 11px 12px; font-size: 15px; }
+
 @media (max-width: 520px) {
+  body { padding: 0; background: #fff; }
+  .card { max-width: none; border-radius: 0; box-shadow: none; padding: 20px 16px 16px; min-height: 100vh; }
   .card:has(#historyView:not([hidden])) { max-width: none; }
   .period-item { grid-template-columns: 1fr auto; }
   .period-item .badge { grid-column: 2; justify-self: end; }
